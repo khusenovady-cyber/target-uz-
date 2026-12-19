@@ -1,0 +1,6 @@
+.DS_Store
+*.JPG
+*.jpg
+node_modules/
+.wrangler/
+.dev.vars
