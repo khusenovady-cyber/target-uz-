@@ -19,5 +19,8 @@
   // .md fayllar va admin sahifasi kodga matn sifatida import qilinadi
   "rules": [{ "type": "Text", "globs": ["**/*.md", "**/*.html"], "fallthrough": true }],
 
+  // PR'lar uchun preview (Workers Builds: npx wrangler preview)
+  "previews": {},
+
   "observability": { "enabled": true }
 }
