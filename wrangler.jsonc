@@ -12,9 +12,8 @@
     "run_worker_first": ["/api/*", "/admin", "/admin/*"]
   },
 
-  // Suhbatlar, bilim bazasi, sessiyalar. id yozilmagan: birinchi deploy'da
-  // wrangler KV'ni o'zi yaratadi (automatic provisioning) va keyin uni ishlatadi.
-  "kv_namespaces": [{ "binding": "CHATS" }],
+  // Suhbatlar, bilim bazasi, sessiyalar (KV "target-uz-chats")
+  "kv_namespaces": [{ "binding": "CHATS", "id": "f28f2c9f5c4f416385e43ad21af221eb" }],
 
   // .md fayllar va admin sahifasi kodga matn sifatida import qilinadi
   "rules": [{ "type": "Text", "globs": ["**/*.md", "**/*.html"], "fallthrough": true }],
