@@ -132,7 +132,7 @@ export async function setupTelegram(request, env) {
 // Cron (har 5 daqiqada): webhook production manzilga ulanganini tekshiradi,
 // ulanmagan bo'lsa o'zi o'rnatadi. Setup havolasini qo'lda ochish shart emas.
 export async function ensureWebhook(env) {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET || !env.PUBLIC_HOST) return;
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET || !env.PUBLIC_HOST) return null;
   const want = `https://${env.PUBLIC_HOST}/api/telegram`;
   const info = await tg(env, "getWebhookInfo", {});
   let current = null;
@@ -141,11 +141,43 @@ export async function ensureWebhook(env) {
     current = r.url;
     if (r.last_error_message) console.log(`Webhook oxirgi xatosi: ${r.last_error_message}`);
   } catch {}
-  if (current === want) return;
+  if (current === want) return null;
   const res = await tg(env, "setWebhook", {
     url: want,
     secret_token: env.TELEGRAM_WEBHOOK_SECRET,
     allowed_updates: ["message"]
   });
   console.log(`setWebhook ${want}: ${res.ok ? "ok" : "xato"} ${res.status} ${res.text}`);
+  return res;
+}
+
+// GET /api/status: kalitlarni ko'rsatmasdan holatni beradi va webhook'ni ulab qo'yadi
+export async function statusTelegram(env) {
+  const has = (k) => !!env[k];
+  const out = {
+    host: env.PUBLIC_HOST || null,
+    secrets: Object.fromEntries(
+      ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_OWNER_ID", "TELEGRAM_WEBHOOK_SECRET", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"].map((k) => [k, has(k)])
+    ),
+    secretFormatOk: /^[A-Za-z0-9_-]{1,256}$/.test(env.TELEGRAM_WEBHOOK_SECRET || "")
+  };
+  if (env.TELEGRAM_BOT_TOKEN) {
+    const set = await ensureWebhook(env);
+    if (set) out.setWebhook = { ok: set.ok, status: set.status, body: set.text.slice(0, 300) };
+    const info = await tg(env, "getWebhookInfo", {});
+    try {
+      const r = JSON.parse(info.text).result || {};
+      out.webhook = {
+        url: r.url || "",
+        pending: r.pending_update_count,
+        lastError: r.last_error_message || null,
+        lastErrorDate: r.last_error_date ? new Date(r.last_error_date * 1000).toISOString() : null
+      };
+    } catch {
+      out.webhook = { error: info.status + " " + info.text.slice(0, 200) };
+    }
+  }
+  return new Response(JSON.stringify(out, null, 2), {
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }
+  });
 }
