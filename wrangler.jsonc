@@ -19,9 +19,9 @@
   // .md fayllar va admin sahifasi kodga matn sifatida import qilinadi
   "rules": [{ "type": "Text", "globs": ["**/*.md", "**/*.html"], "fallthrough": true }],
 
-  // Saytning asosiy manzili: Telegram webhook shu yerga avtomatik ulanadi.
-  // Domen ulanganda shu yerni almashtiring.
-  "vars": { "PUBLIC_HOST": "target-uz.khusenovady.workers.dev" },
+  // Dashboard'dagi o'zgaruvchilar deploy'da o'chmasin.
+  // Saytning asosiy manzili src/index.js -> DEFAULT_HOST (yoki PUBLIC_HOST o'zgaruvchisi).
+  "keep_vars": true,
 
   // Har 5 daqiqada webhook tekshiriladi (src/telegram.js -> ensureWebhook)
   "triggers": { "crons": ["*/5 * * * *"] },
