@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "target-uz",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Statik sayt: public/. /api va /admin avval Worker'ga keladi.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/admin", "/admin/*"]
+  },
+
+  // Suhbatlar, bilim bazasi, sessiyalar. id yozilmagan: birinchi deploy'da
+  // wrangler KV'ni o'zi yaratadi (automatic provisioning) va keyin uni ishlatadi.
+  "kv_namespaces": [{ "binding": "CHATS" }],
+
+  // .md fayllar va admin sahifasi kodga matn sifatida import qilinadi
+  "rules": [{ "type": "Text", "globs": ["**/*.md", "**/*.html"], "fallthrough": true }],
+
+  // PR'lar uchun preview (Workers Builds: npx wrangler preview)
+  "previews": {},
+
+  "observability": { "enabled": true }
+}

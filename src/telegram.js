@@ -1,0 +1,130 @@
+// Telegram kanali: POST /api/telegram (webhook) va GET /api/setup
+
+import { answer } from "./agent.js";
+import { createLoginLink } from "./admin.js";
+
+// Telegram Bot API. Tarmoq xatosi ham { ok: false } qaytaradi, throw qilmaydi.
+export async function tg(env, method, body) {
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const text = await res.text();
+    if (!res.ok) console.error(`Telegram ${method}: ${res.status} ${text}`);
+    return { ok: res.ok, status: res.status, text };
+  } catch (err) {
+    console.error(`Telegram ${method}:`, err);
+    return { ok: false, status: 0, text: String(err?.message || err) };
+  }
+}
+
+export function notifyOwner(env, text) {
+  return tg(env, "sendMessage", { chat_id: env.TELEGRAM_CHAT_ID, text });
+}
+
+// Vaqtga chidamli taqqoslash (secret'lar uchun)
+function safeEqual(a, b) {
+  a = String(a || "");
+  b = String(b || "");
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function who(from) {
+  const name = [from?.first_name, from?.last_name].filter(Boolean).join(" ") || "Noma'lum";
+  const user = from?.username ? "@" + from.username : "username yo'q";
+  return { name, user };
+}
+
+export async function handleTelegram(request, env, ctx) {
+  const secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
+  if (!safeEqual(secret, env.TELEGRAM_WEBHOOK_SECRET)) return new Response("unauthorized", { status: 401 });
+
+  let update;
+  try {
+    update = await request.json();
+  } catch {
+    return new Response("ok");
+  }
+  const host = new URL(request.url).host;
+  ctx.waitUntil(processUpdate(update, env, host));
+  return new Response("ok");
+}
+
+async function processUpdate(update, env, host) {
+  const msg = update?.message;
+  if (!msg || !msg.chat) return;
+
+  // Bir xil update ikki marta kelsa, o'tkazib yuboramiz
+  const updKey = "upd:" + update.update_id;
+  if (await env.CHATS.get(updKey)) return;
+  await env.CHATS.put(updKey, "1", { expirationTtl: 3600 });
+
+  const chatId = msg.chat.id;
+  if (typeof msg.text !== "string" || !msg.text.trim()) {
+    await tg(env, "sendMessage", { chat_id: chatId, text: "Hozircha faqat matnli xabarlarni tushunaman" });
+    return;
+  }
+
+  const text = msg.text.trim();
+
+  // Egasining /admin buyrug'i: faqat shaxsiy chatda va faqat egasining id'si bilan
+  const isOwner =
+    msg.chat.type === "private" &&
+    env.TELEGRAM_OWNER_ID &&
+    String(msg.from?.id) === String(env.TELEGRAM_OWNER_ID);
+  if (isOwner && (text === "/admin" || text.startsWith("/admin@"))) {
+    const link = await createLoginLink(env, host, msg.from.id);
+    await tg(env, "sendMessage", {
+      chat_id: chatId,
+      text: `🔐 Admin panelga kirish (5 daqiqa, bir martalik): ${link}`,
+      link_preview_options: { is_disabled: true }
+    });
+    return;
+  }
+
+  const input = text === "/start" || text.startsWith("/start ") ? "Salom" : text;
+  const { name, user } = who(msg.from);
+
+  try {
+    await tg(env, "sendChatAction", { chat_id: chatId, action: "typing" });
+    const res = await answer(env, "tg:" + chatId, input);
+    await tg(env, "sendMessage", { chat_id: chatId, text: res.reply });
+
+    if (res.handoff) {
+      await notifyOwner(env, `❓ Agent javob bera olmadi\n👤 ${name}\n${user}\n💬 ${text}`);
+    }
+    if (res.lead) {
+      await notifyOwner(
+        env,
+        `🔥 Yangi lid\n👤 ${res.lead.name}\n📞 ${res.lead.phone}\n📁 ${res.lead.need}\n${user}`
+      );
+    }
+  } catch (err) {
+    console.error("Agent xatosi:", err);
+    await tg(env, "sendMessage", { chat_id: chatId, text: "Hozir javob bera olmayapman, egamizga uzatdim." });
+    await notifyOwner(env, `⚠️ Agent xato berdi (${name}, ${user}): ${String(err?.message || err).slice(0, 200)}`);
+  }
+}
+
+// GET /api/setup?key=... -> webhook'ni shu host'ga o'rnatadi
+export async function setupTelegram(request, env) {
+  const url = new URL(request.url);
+  if (!safeEqual(url.searchParams.get("key"), env.TELEGRAM_WEBHOOK_SECRET)) {
+    return new Response("forbidden", { status: 403 });
+  }
+  const res = await tg(env, "setWebhook", {
+    url: `https://${url.host}/api/telegram`,
+    secret_token: env.TELEGRAM_WEBHOOK_SECRET,
+    allowed_updates: ["message"],
+    drop_pending_updates: true
+  });
+  return new Response(`setWebhook: ${res.status}\n${res.text}\n`, {
+    status: res.ok ? 200 : 502,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
+  });
+}

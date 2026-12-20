@@ -1,6 +1,6 @@
 # target.uz — shaxsiy landing
 
-1 sahifali sayt (o'zbek tilida), iOS uslubidagi dizayn, sof HTML/CSS/JS. Forma uchun Cloudflare Pages Functions.
+1 sahifali sayt (o'zbek tilida), iOS uslubidagi dizayn, sof HTML/CSS/JS. Cloudflare Worker (statik sayt + ariza formasi + Telegram AI agent + /admin panel).
 
 ## Tuzilma
 
@@ -13,8 +13,14 @@ public/                  ← sayt (shu papka hostingga chiqadi)
   assets/js/main.js      ← GA4 hodisalari, forma, animatsiya
   assets/img/            ← favicon.svg, og.png (ulashishdagi rasm)
   robots.txt, sitemap.xml, _headers
-functions/api/
+src/                     ← Worker (build yo'q)
+  index.js               ← yo'naltirish: /api/lead, /api/telegram, /api/setup, /admin*, qolgani → public/
   lead.js                ← POST /api/lead: lid → Telegram bot
+  agent.js               ← AI agent miyasi (Claude yoki Gemini), suhbat tarixi KV'da
+  telegram.js            ← Telegram webhook, egasining /admin buyrug'i, setup
+  admin.js, admin.html   ← /admin panel: AGENT.md va BILIM.md ni tahrirlash, provayder tanlash
+AGENT.md, BILIM.md       ← agent yo'riqnomasi va bilim bazasi (zaxira nusxa; ishlayotgani KV'da)
+wrangler.jsonc           ← Worker sozlamalari
 ```
 
 ## Ishga tushirishdan oldin almashtiriladigan joylar
@@ -24,24 +30,38 @@ functions/api/
 3. `public/assets/css/style.css` boshidagi `--accent`: brend rangi.
 4. Logo: hozir "Abdullo" yozuvi. SVG logo kelgach header va footer'dagi `.logo` ichiga qo'yiladi.
 
-## Hosting: Cloudflare Pages
+## Hosting: Cloudflare Worker (GitHub orqali)
 
-1. Cloudflare akkaunt oching (bepul tarif yetadi).
-2. Workers & Pages → Create → Pages → loyihani yuklang (GitHub orqali yoki `npx wrangler pages deploy public`).
-   - Build command: bo'sh. Output directory: `public`. `functions/` papkasi loyiha ildizida qoladi.
-3. Settings → Variables and Secrets (Production) ga qo'shing:
+1. KV ombori (`CHATS`) birinchi deploy'da avtomatik yaratiladi, qo'lda hech narsa qilish shart emas.
+2. Workers & Pages → Create → **Import a repository** → shu repo. Build command: bo'sh. Deploy command: `npx wrangler deploy`.
+3. Worker → Settings → Variables and Secrets ga qo'shing (turi: Secret):
 
 | Nomi | Qayerdan olinadi |
 |---|---|
 | `TELEGRAM_BOT_TOKEN` | @BotFather → /newbot |
-| `TELEGRAM_CHAT_ID` | Botga /start yozing, keyin `https://api.telegram.org/bot<TOKEN>/getUpdates` da `chat.id` |
+| `TELEGRAM_CHAT_ID` | lid va ogohlantirishlar tushadigan chat (botga /start yozing, keyin `https://api.telegram.org/bot<TOKEN>/getUpdates` da `chat.id`) |
+| `TELEGRAM_OWNER_ID` | sizning shaxsiy Telegram id'ingiz (@userinfobot aytadi) |
+| `TELEGRAM_WEBHOOK_SECRET` | o'zingiz o'ylab topasiz: 32+ belgi, faqat `A-Z a-z 0-9 _ -` |
+| `ANTHROPIC_API_KEY` | platform.claude.com → API keys |
+| `GEMINI_API_KEY` | ixtiyoriy, aistudio.google.com (Gemini ishlatsangiz) |
 
-Token va kalitlarni hech qachon kodga yozmang, faqat shu yerga.
+4. Deploy bo'lgach, brauzerda bir marta oching: `https://<worker-manzili>/api/setup?key=<TELEGRAM_WEBHOOK_SECRET>`. Bu botni saytga ulaydi.
+5. Botga shaxsiy chatda `/admin` yozing → 5 daqiqalik havola keladi → «Kirish» → admin panel (sessiya 12 soat).
+
+Token va kalitlarni hech qachon kodga yozmang, faqat Cloudflare'ga. Lokal sinov: `.dev.vars.example` → `.dev.vars`, keyin `npm run dev`.
+
+## AI agent
+
+- Agent faqat AGENT.md va BILIM.md bo'yicha javob beradi. Ularni `/admin` da tahrirlang: saqlagach ~1 daqiqada kuchga kiradi, deploy kerak emas.
+- «Oldingi holatga qaytarish»: oxirgi saqlashdan oldingi nusxa. «Fayldagi asl holiga qaytarish»: repodagi AGENT.md / BILIM.md.
+- Har saqlashda Telegram'ga xabar keladi.
+- Javob bera olmasa egasiga «❓» xabar, buyurtma bo'lsa «🔥 Yangi lid» keladi (`TELEGRAM_CHAT_ID` ga).
+- Provayder: Claude (`claude-haiku-5-5`) yoki Gemini, admin paneldan almashtiriladi.
 
 ## Domen (.uz)
 
 1. cctld.uz saytidagi akkreditlangan registratorlardan biri orqali domen oling.
-2. Cloudflare Pages → Custom domains → domenni qo'shing va ko'rsatilgan DNS yozuvlarini registrator panelida kiriting. SSL avtomatik.
+2. Worker → Settings → Domains & Routes → Custom domain → domenni qo'shing va ko'rsatilgan DNS yozuvlarini registrator panelida kiriting. SSL avtomatik.
 
 ## Analitika (GA4)
 
