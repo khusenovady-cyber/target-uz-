@@ -1,0 +1,7 @@
+# Lokal sinov uchun: nusxa oling -> .dev.vars (gitga tushmaydi)
+ANTHROPIC_API_KEY=
+GEMINI_API_KEY=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+TELEGRAM_OWNER_ID=
+TELEGRAM_WEBHOOK_SECRET=

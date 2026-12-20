@@ -1,4 +1,4 @@
-// POST /api/lead — ariza formasi: lidni Telegram botga yuboradi.
+// POST /api/lead — ariza formasi (src/index.js ulaydi): lidni Telegram botga yuboradi.
 // Ma'lumotlar saytda SAQLANMAYDI.
 
 function json(body, status = 200) {
@@ -23,7 +23,7 @@ function esc(s) {
   return s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 }
 
-export async function onRequestPost({ request, env }) {
+export async function handleLead(request, env) {
   if (!sameOrigin(request)) return json({ error: "forbidden" }, 403);
 
   let b;

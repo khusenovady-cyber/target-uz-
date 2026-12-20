@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "target-uz",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Statik sayt: public/. /api va /admin avval Worker'ga keladi.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/admin", "/admin/*"]
+  },
+
+  // Suhbatlar, bilim bazasi, sessiyalar. id: Cloudflare -> Storage & Databases -> KV -> CHATS
+  "kv_namespaces": [{ "binding": "CHATS", "id": "KV_NAMESPACE_ID" }],
+
+  // .md fayllar va admin sahifasi kodga matn sifatida import qilinadi
+  "rules": [{ "type": "Text", "globs": ["**/*.md", "**/*.html"], "fallthrough": true }],
+
+  "observability": { "enabled": true }
+}

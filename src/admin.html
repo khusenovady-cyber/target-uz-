@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · target.uz agent</title>
+<style nonce="{{NONCE}}">
+  :root { --bg:#f2f2f7; --card:#fff; --text:#1c1c1e; --muted:#6b6b70; --line:#e5e5ea; --accent:#007aff; --red:#ff3b30; --green:#34c759; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:12px; padding:12px 20px; background:rgba(242,242,247,.85); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0; flex:1; }
+  main { max-width:960px; margin:0 auto; padding:20px; display:grid; gap:20px; }
+  .card { background:var(--card); border-radius:16px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+  .card h2 { font-size:15px; margin:0 0 12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  textarea { width:100%; min-height:340px; resize:vertical; border:1px solid var(--line); border-radius:12px; padding:14px; font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--text); background:#fafafa; }
+  textarea:focus, input:focus, select:focus { outline:2px solid var(--accent); outline-offset:1px; border-color:transparent; }
+  .meta { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-top:10px; font-size:13px; color:var(--muted); }
+  .meta .grow { flex:1; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; background:var(--bg); font-size:12px; }
+  .badge.kv { background:#e5f1ff; color:var(--accent); }
+  .row { display:grid; grid-template-columns:160px 1fr; gap:12px; }
+  @media (max-width:560px) { .row { grid-template-columns:1fr; } }
+  select, input[type=text] { width:100%; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:inherit; background:#fafafa; }
+  button { border:0; border-radius:10px; padding:10px 16px; font:inherit; font-weight:600; cursor:pointer; background:var(--bg); color:var(--accent); }
+  button.primary { background:var(--accent); color:#fff; }
+  button.link { background:none; padding:4px 0; font-weight:500; font-size:13px; }
+  button:disabled { opacity:.45; cursor:default; }
+  .hint { font-size:13px; color:var(--muted); margin:8px 0 0; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); padding:10px 16px; border-radius:12px; background:#1c1c1e; color:#fff; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  #toast.show { opacity:1; }
+  #toast.err { background:var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <h1>target.uz · AI agent</h1>
+  <span id="dirty" class="badge" hidden>Saqlanmagan o'zgarish bor</span>
+  <button id="save" class="primary" disabled>Saqlash</button>
+  <form method="post" action="/admin/logout"><button type="submit">Chiqish</button></form>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Agent yo'riqnomasi (AGENT.md)</h2>
+    <textarea id="agent" spellcheck="false"></textarea>
+    <div class="meta">
+      <span id="agent-size"></span><span id="agent-src" class="badge"></span><span class="grow"></span>
+      <button class="link" data-undo="agent">Oldingi holatga qaytarish</button>
+      <button class="link" data-reset="agent">Fayldagi asl holiga qaytarish</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Bilim bazasi (BILIM.md)</h2>
+    <textarea id="bilim" spellcheck="false"></textarea>
+    <div class="meta">
+      <span id="bilim-size"></span><span id="bilim-src" class="badge"></span><span class="grow"></span>
+      <button class="link" data-undo="bilim">Oldingi holatga qaytarish</button>
+      <button class="link" data-reset="bilim">Fayldagi asl holiga qaytarish</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>AI provayder</h2>
+    <div class="row">
+      <select id="provider">
+        <option value="claude">Claude</option>
+        <option value="gemini">Gemini</option>
+      </select>
+      <input id="model" type="text" placeholder="Model nomi" autocomplete="off" spellcheck="false">
+    </div>
+    <p class="hint" id="key-hint"></p>
+  </section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script nonce="{{NONCE}}">
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const DEFAULT_MODEL = { claude: "claude-haiku-5-5", gemini: "gemini-flash-latest" };
+  const MAX = 100 * 1024;
+  let saved = null;
+  let keys = {};
+  let leaving = false;
+
+  const bytes = (s) => new TextEncoder().encode(s).length;
+  const kb = (n) => (n / 1024).toFixed(1) + " KB";
+
+  function toast(text, err) {
+    const t = $("toast");
+    t.textContent = text;
+    t.className = "show" + (err ? " err" : "");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => (t.className = ""), 2600);
+  }
+
+  function current() {
+    return {
+      agent: $("agent").value,
+      bilim: $("bilim").value,
+      ai: { provider: $("provider").value, model: $("model").value.trim() }
+    };
+  }
+
+  function isDirty() {
+    if (!saved) return false;
+    const c = current();
+    return c.agent !== saved.agent || c.bilim !== saved.bilim ||
+      c.ai.provider !== saved.ai.provider || c.ai.model !== saved.ai.model;
+  }
+
+  function refresh() {
+    const dirty = isDirty();
+    $("dirty").hidden = !dirty;
+    $("save").disabled = !dirty;
+    for (const w of ["agent", "bilim"]) {
+      const n = bytes($(w).value);
+      $(w + "-size").textContent = kb(n) + (n > MAX ? " (100 KB dan katta!)" : "");
+      $(w + "-size").style.color = n > MAX ? "var(--red)" : "";
+    }
+    const p = $("provider").value;
+    $("key-hint").textContent = keys[p]
+      ? "Kalit kiritilgan. Saqlaganingizdan keyin ~1 daqiqada kuchga kiradi."
+      : (p === "claude" ? "ANTHROPIC_API_KEY" : "GEMINI_API_KEY") + " Cloudflare'da kiritilmagan, bu provayderni saqlab bo'lmaydi.";
+  }
+
+  function render(state) {
+    saved = { agent: state.agent, bilim: state.bilim, ai: state.ai };
+    keys = state.keys || {};
+    $("agent").value = state.agent;
+    $("bilim").value = state.bilim;
+    $("provider").value = state.ai.provider;
+    $("model").value = state.ai.model;
+    for (const w of ["agent", "bilim"]) {
+      const src = state.source[w];
+      $(w + "-src").textContent = src === "kv" ? "Manba: KV (tahrirlangan)" : "Manba: fayl";
+      $(w + "-src").className = "badge" + (src === "kv" ? " kv" : "");
+      document.querySelector(`[data-undo="${w}"]`).disabled = !state.prev[w];
+      document.querySelector(`[data-reset="${w}"]`).disabled = src !== "kv";
+    }
+    refresh();
+  }
+
+  async function api(method, path, body) {
+    const res = await fetch(path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: "same-origin"
+    });
+    if (res.status === 401) { location.href = "/admin"; throw new Error("Sessiya tugadi"); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Xato: " + res.status);
+    return data;
+  }
+
+  async function save() {
+    if (!isDirty()) return;
+    const c = current();
+    const body = {};
+    if (c.agent !== saved.agent) body.agent = c.agent;
+    if (c.bilim !== saved.bilim) body.bilim = c.bilim;
+    if (c.ai.provider !== saved.ai.provider || c.ai.model !== saved.ai.model) body.ai = c.ai;
+    $("save").disabled = true;
+    try {
+      render(await api("PUT", "/admin/api/kb", body));
+      toast("Saqlandi");
+    } catch (e) {
+      toast(e.message, true);
+      refresh();
+    }
+  }
+
+  async function restore(which, undo) {
+    if (isDirty() && !confirm("Saqlanmagan o'zgarishlar yo'qoladi. Davom etasizmi?")) return;
+    const what = undo ? "oldingi saqlangan holatiga" : "fayldagi asl holiga";
+    if (!confirm(`${which === "agent" ? "AGENT.md" : "BILIM.md"} ${what} qaytarilsinmi?`)) return;
+    try {
+      render(await api("POST", undo ? "/admin/api/kb/undo" : "/admin/api/kb/reset", { which }));
+      toast("Qaytarildi");
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  $("save").addEventListener("click", save);
+  for (const id of ["agent", "bilim", "model"]) $(id).addEventListener("input", refresh);
+  $("provider").addEventListener("change", () => {
+    const p = $("provider").value;
+    if (p !== saved.ai.provider) $("model").value = DEFAULT_MODEL[p];
+    else $("model").value = saved.ai.model;
+    refresh();
+  });
+  document.querySelectorAll("[data-undo]").forEach((b) => b.addEventListener("click", () => restore(b.dataset.undo, true)));
+  document.querySelectorAll("[data-reset]").forEach((b) => b.addEventListener("click", () => restore(b.dataset.reset, false)));
+  document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); save(); }
+  });
+  window.addEventListener("beforeunload", (e) => {
+    if (!leaving && isDirty()) { e.preventDefault(); e.returnValue = ""; }
+  });
+  document.querySelector('form[action="/admin/logout"]').addEventListener("submit", (e) => {
+    if (isDirty() && !confirm("Saqlanmagan o'zgarishlar yo'qoladi. Chiqasizmi?")) e.preventDefault();
+    else leaving = true;
+  });
+
+  api("GET", "/admin/api/kb").then(render).catch((e) => toast(e.message, true));
+})();
+</script>
+</body>
+</html>
