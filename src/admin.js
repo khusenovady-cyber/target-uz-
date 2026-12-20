@@ -77,6 +77,14 @@ function sameOrigin(request) {
   return !!origin && origin === new URL(request.url).origin;
 }
 
+// Formalar uchun yumshoqroq tekshiruv: Telegram ichki brauzeri Origin'ni
+// yubormasligi yoki "null" yuborishi mumkin. Boshqa sayt Origin'i bo'lsa rad etiladi.
+function notCrossSite(request) {
+  const origin = request.headers.get("Origin");
+  if (!origin || origin === "null") return request.headers.get("Sec-Fetch-Site") !== "cross-site";
+  return origin === new URL(request.url).origin;
+}
+
 function getCookie(request, name) {
   const raw = request.headers.get("Cookie") || "";
   for (const part of raw.split(";")) {
@@ -114,12 +122,22 @@ export async function handleAdmin(request, env) {
   if (path === "/admin/login" && m === "POST") return login(request, env);
 
   // O'zgartiruvchi so'rovlarda Origin tekshiruvi (CSRF)
-  if (m !== "GET" && m !== "HEAD" && !sameOrigin(request)) return json({ error: "forbidden" }, 403);
+  const isLogout = path === "/admin/logout" && m === "POST";
+  if (m !== "GET" && m !== "HEAD" && !(isLogout ? notCrossSite(request) : sameOrigin(request))) {
+    return json({ error: "forbidden" }, 403);
+  }
 
   const session = await getSession(request, env);
 
   if (path === "/admin" && m === "GET") {
-    if (!session) return askBot();
+    if (!session) {
+      if (getCookie(request, "adm")) {
+        return page("Sessiya tugagan", `<h1>Sessiya tugagan</h1><p>Botga qaytadan /admin yozing.</p>`, 200, {
+          "Set-Cookie": "adm=; HttpOnly; Secure; SameSite=Strict; Path=/admin; Max-Age=0"
+        });
+      }
+      return askBot();
+    }
     const nonce = randomToken();
     return new Response(ADMIN_HTML.replaceAll("{{NONCE}}", nonce), {
       headers: { ...securityHeaders(nonce), "Content-Type": "text/html; charset=utf-8" }
@@ -153,7 +171,9 @@ export async function handleAdmin(request, env) {
 // GET token'ni ishlatmaydi: havolani oldindan ochib ko'radigan botlar uni yoqib yubormasin
 function loginPage(url) {
   const t = url.searchParams.get("t") || "";
-  if (!TOKEN_RE.test(t)) return askBot(400);
+  if (!TOKEN_RE.test(t)) {
+    return page("Havola noto'g'ri", `<h1>Havola noto'g'ri</h1><p>Botga qaytadan /admin yozing va havolani to'liq oching.</p>`, 400);
+  }
   return page(
     "Admin panelga kirish",
     `<h1>Admin panel</h1><p>Kirish uchun tugmani bosing.</p>
@@ -162,7 +182,10 @@ function loginPage(url) {
 }
 
 async function login(request, env) {
-  if (!sameOrigin(request)) return askBot(403);
+  // Bir martalik token o'zi CSRF himoyasi; faqat boshqa saytdan kelgan so'rov rad etiladi
+  if (!notCrossSite(request)) {
+    return page("Ruxsat yo'q", `<h1>Ruxsat yo'q</h1><p>Botga qaytadan /admin yozing.</p>`, 403);
+  }
   let t = "";
   try {
     t = String((await request.formData()).get("t") || "");
