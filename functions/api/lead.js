@@ -1,4 +1,4 @@
-// POST /api/lead — chek-list va ariza formalari: lidni Telegram botga yuboradi.
+// POST /api/lead — ariza formasi: lidni Telegram botga yuboradi.
 // Ma'lumotlar saytda SAQLANMAYDI.
 
 function json(body, status = 200) {
@@ -43,10 +43,9 @@ export async function onRequestPost({ request, env }) {
   }
   const phone = digits.length === 9 ? "998" + digits : digits;
 
-  const isAriza = b.type === "ariza";
   const project = clean(b.project, 120);
   const budget = clean(b.budget, 80);
-  if (isAriza && (project.length < 2 || !budget)) {
+  if (project.length < 2 || !budget) {
     return json({ error: "invalid" }, 400);
   }
 
@@ -56,10 +55,10 @@ export async function onRequestPost({ request, env }) {
 
   const utm = clean(b.utm, 300);
   const text =
-    `🆕 <b>Yangi lid: ${isAriza ? "ariza" : "chek-list"}</b>\n` +
+    `🆕 <b>Yangi ariza</b>\n` +
     `👤 ${esc(name)}\n` +
     `📞 +${phone}` +
-    (isAriza ? `\n📁 ${esc(project)}\n💰 ${esc(budget)}` : "") +
+    `\n📁 ${esc(project)}\n💰 ${esc(budget)}` +
     (utm ? `\n🔗 ${esc(utm)}` : "");
 
   const tg = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {

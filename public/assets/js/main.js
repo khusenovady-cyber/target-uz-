@@ -48,7 +48,7 @@
     window.gtag("event", "telegram_click", { placement: a.getAttribute("data-tg") || "unknown" });
   });
 
-  /* ---------- Lid formalari (chek-list va ariza) ---------- */
+  /* ---------- Ariza formasi ---------- */
   Array.prototype.forEach.call(document.querySelectorAll("form[data-lead]"), function (form) {
     var type = form.getAttribute("data-lead");
     var msg = form.querySelector(".form-msg");

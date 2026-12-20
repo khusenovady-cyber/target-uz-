@@ -12,7 +12,6 @@ public/                  ← sayt (shu papka hostingga chiqadi)
   assets/js/config.js    ← Telegram (khusenoovv), Instagram, GA4 ID  ← TO'LDIRING
   assets/js/main.js      ← GA4 hodisalari, forma, animatsiya
   assets/img/            ← favicon.svg, og.png (ulashishdagi rasm)
-  checklist/             ← chek-list-uz.pdf
   robots.txt, sitemap.xml, _headers
 functions/api/
   lead.js                ← POST /api/lead: lid → Telegram bot
@@ -47,5 +46,5 @@ Token va kalitlarni hech qachon kodga yozmang, faqat shu yerga.
 ## Analitika (GA4)
 
 - Admin → DebugView da hodisalarni tekshiring.
-- `telegram_click` (parametr `placement`: header, hero, service, checklist, final, footer, mobile_bar) va `generate_lead` ni Admin → Events da **Key event** qilib belgilang.
+- `telegram_click` (parametr `placement`: header, hero, service, ariza, final, footer, mobile_bar) va `generate_lead` ni Admin → Events da **Key event** qilib belgilang.
 - Meta Pixel va CAPI hozircha o'chirilgan. Keyin kerak bo'lsa qayta qo'shiladi.
