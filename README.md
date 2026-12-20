@@ -32,7 +32,7 @@ wrangler.jsonc           ← Worker sozlamalari
 
 ## Hosting: Cloudflare Worker (GitHub orqali)
 
-1. Cloudflare → Storage & Databases → KV → Create → nomi `CHATS`. Chiqqan **Namespace ID** ni `wrangler.jsonc` dagi `KV_NAMESPACE_ID` o'rniga yozing (bu maxfiy emas).
+1. KV ombori (`CHATS`) birinchi deploy'da avtomatik yaratiladi, qo'lda hech narsa qilish shart emas.
 2. Workers & Pages → Create → **Import a repository** → shu repo. Build command: bo'sh. Deploy command: `npx wrangler deploy`.
 3. Worker → Settings → Variables and Secrets ga qo'shing (turi: Secret):
 
