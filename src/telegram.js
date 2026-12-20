@@ -153,13 +153,17 @@ export async function ensureWebhook(env) {
 
 // GET /api/status: kalitlarni ko'rsatmasdan holatni beradi va webhook'ni ulab qo'yadi
 export async function statusTelegram(env) {
-  const has = (k) => !!env[k];
+  // Dashboard'da haqiqatan kiritilgan kalitlar (standart qiymatlarsiz)
+  const raw = Object.getPrototypeOf(env) || env;
+  const has = (k) => !!raw[k];
   const out = {
     host: env.PUBLIC_HOST || null,
     secrets: Object.fromEntries(
       ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_OWNER_ID", "TELEGRAM_WEBHOOK_SECRET", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"].map((k) => [k, has(k)])
     ),
-    secretFormatOk: /^[A-Za-z0-9_-]{1,256}$/.test(env.TELEGRAM_WEBHOOK_SECRET || "")
+    secretFormatOk: /^[A-Za-z0-9_-]{1,256}$/.test(env.TELEGRAM_WEBHOOK_SECRET || ""),
+    leadsGoTo: raw.TELEGRAM_CHAT_ID ? "TELEGRAM_CHAT_ID" : "TELEGRAM_OWNER_ID (shaxsiy chat)",
+    webhookSecret: raw.TELEGRAM_WEBHOOK_SECRET ? "kiritilgan" : "bot tokenidan avtomatik"
   };
   if (env.TELEGRAM_BOT_TOKEN) {
     const set = await ensureWebhook(env);
