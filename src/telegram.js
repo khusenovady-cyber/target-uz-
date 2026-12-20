@@ -55,8 +55,20 @@ export async function handleTelegram(request, env, ctx) {
   return new Response("ok");
 }
 
+const ALLOWED_UPDATES = ["message", "business_connection", "business_message"];
+const OWNER_PAUSE = 3600; // egasi o'zi yozsa, bot shu chatda 1 soat jim turadi
+
 async function processUpdate(update, env, host) {
-  const msg = update?.message;
+  // Telegram Business: egasi botni o'z akkauntiga ulaganda yoki uzganda
+  if (update.business_connection) {
+    const bc = update.business_connection;
+    await env.CHATS.put("biz:" + bc.id, JSON.stringify({ uid: String(bc.user?.id), enabled: !!bc.is_enabled }));
+    await notifyOwner(env, bc.is_enabled ? "🤝 Bot Telegram Business'ga ulandi" : "🔌 Bot Telegram Business'dan uzildi");
+    return;
+  }
+
+  const biz = update.business_message || null;
+  const msg = update.message || biz;
   if (!msg || !msg.chat) return;
 
   // Bir xil update ikki marta kelsa, o'tkazib yuboramiz
@@ -65,15 +77,31 @@ async function processUpdate(update, env, host) {
   await env.CHATS.put(updKey, "1", { expirationTtl: 3600 });
 
   const chatId = msg.chat.id;
+  const bcid = biz ? msg.business_connection_id : undefined;
+  // Javoblar: Business rejimida egasining nomidan, aks holda bot nomidan
+  const send = (method, body) => tg(env, method, bcid ? { ...body, business_connection_id: bcid } : body);
+
+  if (biz) {
+    // Egasining o'zi yozgan xabari: botga emas, mijozga. Bot shu chatda jim turadi.
+    const conn = await env.CHATS.get("biz:" + bcid, { type: "json" });
+    const ownerId = String(conn?.uid || env.TELEGRAM_OWNER_ID || "");
+    if (String(msg.from?.id) === ownerId) {
+      await env.CHATS.put("pause:" + chatId, "1", { expirationTtl: OWNER_PAUSE });
+      return;
+    }
+    if (await env.CHATS.get("pause:" + chatId)) return;
+  }
+
   if (typeof msg.text !== "string" || !msg.text.trim()) {
-    await tg(env, "sendMessage", { chat_id: chatId, text: "Hozircha faqat matnli xabarlarni tushunaman" });
+    if (!biz) await send("sendMessage", { chat_id: chatId, text: "Hozircha faqat matnli xabarlarni tushunaman" });
     return;
   }
 
   const text = msg.text.trim();
 
-  // Egasining /admin buyrug'i: faqat shaxsiy chatda va faqat egasining id'si bilan
+  // Egasining /admin buyrug'i: faqat botning o'zi bilan shaxsiy chatda va faqat egasining id'si bilan
   const isOwner =
+    !biz &&
     msg.chat.type === "private" &&
     env.TELEGRAM_OWNER_ID &&
     String(msg.from?.id) === String(env.TELEGRAM_OWNER_ID);
@@ -91,9 +119,9 @@ async function processUpdate(update, env, host) {
   const { name, user } = who(msg.from);
 
   try {
-    await tg(env, "sendChatAction", { chat_id: chatId, action: "typing" });
+    await send("sendChatAction", { chat_id: chatId, action: "typing" });
     const res = await answer(env, "tg:" + chatId, input);
-    await tg(env, "sendMessage", { chat_id: chatId, text: res.reply });
+    await send("sendMessage", { chat_id: chatId, text: res.reply });
 
     if (res.handoff) {
       await notifyOwner(env, `❓ Agent javob bera olmadi\n👤 ${name}\n${user}\n💬 ${text}`);
@@ -106,7 +134,7 @@ async function processUpdate(update, env, host) {
     }
   } catch (err) {
     console.error("Agent xatosi:", err);
-    await tg(env, "sendMessage", { chat_id: chatId, text: "Hozir javob bera olmayapman, egamizga uzatdim." });
+    await send("sendMessage", { chat_id: chatId, text: "Hozir javob bera olmayapman, egamizga uzatdim." });
     await notifyOwner(env, `⚠️ Agent xato berdi (${name}, ${user}): ${String(err?.message || err).slice(0, 200)}`);
   }
 }
@@ -120,7 +148,7 @@ export async function setupTelegram(request, env) {
   const res = await tg(env, "setWebhook", {
     url: `https://${url.host}/api/telegram`,
     secret_token: env.TELEGRAM_WEBHOOK_SECRET,
-    allowed_updates: ["message"],
+    allowed_updates: ALLOWED_UPDATES,
     drop_pending_updates: true
   });
   return new Response(`setWebhook: ${res.status}\n${res.text}\n`, {
@@ -136,16 +164,18 @@ export async function ensureWebhook(env) {
   const want = `https://${env.PUBLIC_HOST}/api/telegram`;
   const info = await tg(env, "getWebhookInfo", {});
   let current = null;
+  let updatesOk = false;
   try {
     const r = JSON.parse(info.text).result || {};
     current = r.url;
+    updatesOk = ALLOWED_UPDATES.every((u) => (r.allowed_updates || ["message"]).includes(u));
     if (r.last_error_message) console.log(`Webhook oxirgi xatosi: ${r.last_error_message}`);
   } catch {}
-  if (current === want) return null;
+  if (current === want && updatesOk) return null;
   const res = await tg(env, "setWebhook", {
     url: want,
     secret_token: env.TELEGRAM_WEBHOOK_SECRET,
-    allowed_updates: ["message"]
+    allowed_updates: ALLOWED_UPDATES
   });
   console.log(`setWebhook ${want}: ${res.ok ? "ok" : "xato"} ${res.status} ${res.text}`);
   return res;
@@ -174,6 +204,7 @@ export async function statusTelegram(env) {
       out.webhook = {
         url: r.url || "",
         pending: r.pending_update_count,
+        allowedUpdates: r.allowed_updates || ["message"],
         lastError: r.last_error_message || null,
         lastErrorDate: r.last_error_date ? new Date(r.last_error_date * 1000).toISOString() : null
       };
