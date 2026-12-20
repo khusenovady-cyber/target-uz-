@@ -32,7 +32,7 @@
       <a href="#xizmat">Xizmat</a>
       <a href="#jarayon">Jarayon</a>
     </nav>
-    <a class="btn btn-dark hbtn" href="#" data-tg="header">Bogʻlanish<span class="arr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+    <a class="btn btn-dark hbtn" href="#ariza">Bogʻlanish<span class="arr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
   </div>
 </header>
 
@@ -145,7 +145,7 @@
         <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><div class="t">Kreativ birinchi 3 soniyada nimani aytadi</div></li>
       </ul>
     </div>
-    <form class="form card rv" id="lead-form" novalidate>
+    <form class="form card rv" id="lead-form" data-lead="checklist" novalidate>
       <div class="form-fields">
         <h3 style="padding:0 4px">Chek-listni oling</h3>
         <div class="group">
@@ -176,11 +176,50 @@
   <div class="wrap">
     <div class="sec-head"><h2 class="rv">Qanday boshlaymiz</h2></div>
     <div class="proc" data-stagger>
-      <div class="card rv"><span class="n">1</span><h3>Telegramʼga yozasiz yoki qoʻngʻiroq qilasiz</h3><p>Biznesingiz va vazifangiz haqida qisqacha.</p></div>
+      <div class="card rv"><span class="n">1</span><h3>Ariza qoldirasiz yoki Telegramʼga yozasiz</h3><p>Biznesingiz va vazifangiz haqida qisqacha.</p></div>
       <div class="card rv"><span class="n">2</span><h3>Muhokama qilamiz</h3><p>Hozirgi reklamangiz, oferta va maqsadlarni koʻrib chiqamiz.</p></div>
       <div class="card rv"><span class="n">3</span><h3>Taklif va narx</h3><p>Nima qilinishi, muddat va narxni aniq aytaman.</p></div>
       <div class="card rv"><span class="n">4</span><h3>Ishga tushiramiz</h3><p>Nastroyka, test va birinchi hisobot.</p></div>
     </div>
+  </div>
+</section>
+
+<!-- ARIZA -->
+<section id="ariza">
+  <div class="wrap lm">
+    <div class="card rv">
+      <span class="ico blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg></span>
+      <h2>Loyihangiz boʻyicha ariza qoldiring</h2>
+      <p>Toʻrtta maydonni toʻldiring. Arizani koʻrib, oʻzim qoʻngʻiroq qilaman yoki Telegramʼga yozaman.</p>
+      <ul class="list">
+        <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><div class="t">Loyihangiz va maqsadingizni koʻrib chiqaman</div></li>
+        <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><div class="t">Budjetga mos reklama strukturasini aytaman</div></li>
+        <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><div class="t">Narx va muddatni aniq aytaman</div></li>
+      </ul>
+    </div>
+    <form class="form card rv" id="ariza-form" data-lead="ariza" novalidate>
+      <div class="form-fields">
+        <h3 style="padding:0 4px">Ariza</h3>
+        <div class="group">
+          <label class="f" for="a-name"><span>Ism</span><input id="a-name" name="name" type="text" autocomplete="name" placeholder="Ismingiz" required maxlength="80"></label>
+          <label class="f" for="a-phone"><span>Telefon</span><input id="a-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67" required maxlength="20"></label>
+          <label class="f" for="a-project"><span>Loyiha</span><input id="a-project" name="project" type="text" autocomplete="organization" placeholder="Biznes nomi" required maxlength="120"></label>
+          <label class="f" for="a-budget"><span>Budjet</span><input id="a-budget" name="budget" type="text" placeholder="Oyiga $300" required maxlength="80"></label>
+        </div>
+        <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <div class="group">
+          <label class="sw"><span>Shaxsiy maʼlumotlarimni qayta ishlashga roziman. <a href="privacy.html">Maxfiylik siyosati</a></span><input type="checkbox" name="agree" role="switch" required></label>
+        </div>
+        <button class="btn btn-fill" type="submit">Ariza yuborish</button>
+        <p class="form-msg" role="status" aria-live="polite"></p>
+      </div>
+      <div class="form-ok group">
+        <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+        <h3>Ariza qabul qilindi!</h3>
+        <p style="color:var(--muted)">Tez orada bogʻlanaman. Shoshilinch boʻlsa, Telegramʼga yozing.</p>
+        <a class="btn btn-tint" href="#" data-tg="ariza">Telegramʼga yozish</a>
+      </div>
+    </form>
   </div>
 </section>
 

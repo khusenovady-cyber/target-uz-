@@ -48,12 +48,13 @@
     window.gtag("event", "telegram_click", { placement: a.getAttribute("data-tg") || "unknown" });
   });
 
-  /* ---------- Chek-list formasi ---------- */
-  var form = document.getElementById("lead-form");
-  if (form) {
+  /* ---------- Lid formalari (chek-list va ariza) ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll("form[data-lead]"), function (form) {
+    var type = form.getAttribute("data-lead");
     var msg = form.querySelector(".form-msg");
     var btn = form.querySelector("button[type=submit]");
-    var phone = form.elements.phone;
+    var el = function (n) { return form.elements.namedItem(n); };
+    var phone = el("phone");
     phone.addEventListener("focus", function () {
       if (!phone.value) phone.value = "+998 ";
     });
@@ -62,11 +63,15 @@
       e.preventDefault();
       msg.textContent = "";
       msg.classList.remove("err");
-      var name = form.elements.namedItem("name").value.trim();
+      var name = el("name").value.trim();
       var digits = phone.value.replace(/\D/g, "");
+      var project = el("project") ? el("project").value.trim() : "";
+      var budget = el("budget") ? el("budget").value.trim() : "";
       if (name.length < 2) return fail("Ismingizni yozing");
       if (digits.length < 9 || digits.length > 15) return fail("Telefon raqamni toʻgʻri yozing");
-      if (!form.elements.agree.checked) return fail("Roziligingizni belgilang");
+      if (el("project") && project.length < 2) return fail("Loyiha nomini yozing");
+      if (el("budget") && !budget) return fail("Budjetni yozing");
+      if (!el("agree").checked) return fail("Roziligingizni belgilang");
 
       var label = btn.textContent;
       btn.disabled = true;
@@ -76,15 +81,18 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          type: type,
           name: name,
           phone: phone.value.trim(),
-          website: form.elements.website.value, // honeypot
+          project: project,
+          budget: budget,
+          website: el("website").value, // honeypot
           utm: location.search.slice(0, 300)
         })
       })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function () {
-          if (hasGa) window.gtag("event", "generate_lead", { lead_source: "checklist" });
+          if (hasGa) window.gtag("event", "generate_lead", { lead_source: type });
           form.classList.add("sent");
           form.reset();
         })
@@ -96,7 +104,7 @@
       msg.textContent = t;
       msg.classList.add("err");
     }
-  }
+  });
 
   /* ---------- Header va reveal animatsiya ---------- */
   var header = document.querySelector(".header");
