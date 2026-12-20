@@ -45,7 +45,7 @@ wrangler.jsonc           ← Worker sozlamalari
 | `ANTHROPIC_API_KEY` | platform.claude.com → API keys |
 | `GEMINI_API_KEY` | ixtiyoriy, aistudio.google.com (Gemini ishlatsangiz) |
 
-4. Deploy bo'lgach, brauzerda bir marta oching: `https://<worker-manzili>/api/setup?key=<TELEGRAM_WEBHOOK_SECRET>`. Bu botni saytga ulaydi.
+4. Bot webhook'i avtomatik ulanadi: Worker har 5 daqiqada tekshiradi va kerak bo'lsa `PUBLIC_HOST` (wrangler.jsonc) manziliga o'rnatadi. Darhol ulash kerak bo'lsa: `https://<manzil>/api/setup?key=<TELEGRAM_WEBHOOK_SECRET>`. Domen ulanganda `PUBLIC_HOST` ni almashtiring.
 5. Botga shaxsiy chatda `/admin` yozing → 5 daqiqalik havola keladi → «Kirish» → admin panel (sessiya 12 soat).
 
 Token va kalitlarni hech qachon kodga yozmang, faqat Cloudflare'ga. Lokal sinov: `.dev.vars.example` → `.dev.vars`, keyin `npm run dev`.

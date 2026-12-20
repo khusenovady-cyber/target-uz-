@@ -128,3 +128,24 @@ export async function setupTelegram(request, env) {
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
   });
 }
+
+// Cron (har 5 daqiqada): webhook production manzilga ulanganini tekshiradi,
+// ulanmagan bo'lsa o'zi o'rnatadi. Setup havolasini qo'lda ochish shart emas.
+export async function ensureWebhook(env) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET || !env.PUBLIC_HOST) return;
+  const want = `https://${env.PUBLIC_HOST}/api/telegram`;
+  const info = await tg(env, "getWebhookInfo", {});
+  let current = null;
+  try {
+    const r = JSON.parse(info.text).result || {};
+    current = r.url;
+    if (r.last_error_message) console.log(`Webhook oxirgi xatosi: ${r.last_error_message}`);
+  } catch {}
+  if (current === want) return;
+  const res = await tg(env, "setWebhook", {
+    url: want,
+    secret_token: env.TELEGRAM_WEBHOOK_SECRET,
+    allowed_updates: ["message"]
+  });
+  console.log(`setWebhook ${want}: ${res.ok ? "ok" : "xato"} ${res.status} ${res.text}`);
+}
