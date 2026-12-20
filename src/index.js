@@ -1,7 +1,7 @@
 // Worker kirish nuqtasi: API va admin yo'llari, qolgani statik sayt (public/)
 
 import { handleLead } from "./lead.js";
-import { handleTelegram, setupTelegram } from "./telegram.js";
+import { handleTelegram, setupTelegram, ensureWebhook } from "./telegram.js";
 import { handleAdmin } from "./admin.js";
 
 function methodNotAllowed(allow) {
@@ -20,5 +20,9 @@ export default {
     if (pathname === "/admin" || pathname.startsWith("/admin/")) return handleAdmin(request, env, ctx);
 
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(ensureWebhook(env));
   }
 };
